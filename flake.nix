@@ -61,27 +61,32 @@
           pkgs.path + "/pkgs/development/tools/electron/binary/generic.nix"
         ) { };
 
-        # The nixpkgs Linux builder rewrites the rpath of Electron's ANGLE libraries with
-        # an unguarded `patchelf ... lib*GL*`. Electron 44 links ANGLE into the main binary
-        # and ships no libEGL.so/libGLESv2.so, so the glob expands to nothing and patchelf
-        # exits with "missing filename". Let that one command tolerate an empty match; it
-        # still patches the libraries on releases that do ship them.
-        angleLibGlob = "$out/libexec/electron/lib*GL*";
-        tolerateMissingAngleLibs =
-          drv:
-          drv.overrideAttrs (prev: {
-            postFixup = lib.throwIf (!lib.hasInfix angleLibGlob prev.postFixup) ''
-              The nixpkgs Electron builder no longer runs patchelf over ${angleLibGlob};
-              drop tolerateMissingAngleLibs from flake.nix.
-            '' (builtins.replaceStrings [ angleLibGlob ] [ "${angleLibGlob} || true" ] prev.postFixup);
-          });
+        # Removed configuration below for NixOS 26.11 due to the following error:
+        #
+        #   error: The nixpkgs Electron builder no longer runs patchelf over $out/libexec/electron/lib*GL*;
+        #   drop tolerateMissingAngleLibs from flake.nix.
+        #
+        # # The nixpkgs Linux builder rewrites the rpath of Electron's ANGLE libraries with
+        # # an unguarded `patchelf ... lib*GL*`. Electron 44 links ANGLE into the main binary
+        # # and ships no libEGL.so/libGLESv2.so, so the glob expands to nothing and patchelf
+        # # exits with "missing filename". Let that one command tolerate an empty match; it
+        # # still patches the libraries on releases that do ship them.
+        # angleLibGlob = "$out/libexec/electron/lib*GL*";
+        # tolerateMissingAngleLibs =
+        #   drv:
+        #   drv.overrideAttrs (prev: {
+        #     postFixup = lib.throwIf (!lib.hasInfix angleLibGlob prev.postFixup) ''
+        #       The nixpkgs Electron builder no longer runs patchelf over ${angleLibGlob};
+        #       drop tolerateMissingAngleLibs from flake.nix.
+        #     '' (builtins.replaceStrings [ angleLibGlob ] [ "${angleLibGlob} || true" ] prev.postFixup);
+        #   });
 
         # Guarded on Linux because only that branch of the builder defines postFixup.
         pinnedElectron =
           let
             bin = mkElectronBin pinnedElectronVersion pinnedElectronHashes;
           in
-          if stdenv.hostPlatform.isLinux then tolerateMissingAngleLibs bin else bin;
+          bin; # if stdenv.hostPlatform.isLinux then tolerateMissingAngleLibs bin else bin;
 
         electron =
           if electronFromNixpkgs != null && electronFromNixpkgs.version == electronVersion then
